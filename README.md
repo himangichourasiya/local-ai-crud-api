@@ -1,8 +1,10 @@
 # Local AI-Powered CRUD API (FastAPI + SQLAlchemy + Ollama + Systemd)
 
-**Author:** Himangi Chourasiya
+**Author:** Himangi Chourasiya (Python With AI Internship, Batch 4)
 
-A Python backend built with **FastAPI**, **SQLAlchemy ORM** (**SQLite**), and a local **Ollama** Llama model (`llama3.2:1b`, no paid API keys required), designed to run continuously as a Linux `systemd` background service with `journalctl` logging.
+## Overview
+
+A Python backend built with **FastAPI**, **SQLAlchemy ORM** (**SQLite**), and a local **Ollama** Llama model (`llama3.2:1b`, zero paid API keys required). It provides full Notes CRUD, local AI Q&A with optional note-grounded context, one-click note summarization, and is designed to run continuously as a Linux `systemd` background service with `journalctl` logging.
 
 ## Architecture
 
@@ -11,87 +13,58 @@ Client / Swagger UI (/docs)
          │
          ▼
   FastAPI + Uvicorn  ──(Request Logging Middleware)──► journalctl
-    ├── /notes/*     ──► SQLite (notes table)
+    ├── /notes/*     ──► SQLAlchemy ORM ──► SQLite (notes table)
     ├── /ai/ask      ──► Local Ollama (http://localhost:11434/api/generate)
     │                    + Optional note context injection
     │                    + Saves Q&A record to SQLite (qa_history table)
     └── /health      ──► Checks SQLite + Ollama availability
 ```
 
-## Features
+## Model Used & Why
 
-- **Full Notes CRUD (`/notes`)**: Create, list (with `?search=`, `?tag=`, `?limit=`, `?offset=`), retrieve, update, and delete notes in SQLite.
-- **Local AI Q&A (`/ai/ask`)**: Sends questions to your local Ollama Llama model, tracks latency (`response_time_ms`), and saves every exchange to `/ai/history`.
-- **Ask Your Notes (`use_notes_context: true`)**: Optionally searches saved notes via SQLite and passes the top 3 matches to Llama as context, returning `source_note_ids`.
-- **One-Click Note Summarizer (`POST /notes/{id}/summarize`)**: Generates a 2-sentence summary of any stored note using Ollama.
-- **Dependency-Aware Health Check (`GET /health`)**: Reports both SQLite and Ollama status along with pulled models.
-- **Systemd Ready (`deploy/ai-crud-api.service`)**: Auto-restarts on failure and streams structured request logs to `journalctl`.
+- **Model:** `llama3.2:1b` (served locally via Ollama)
+- **Why:** `llama3.2:1b` is a compact ~1.3 GB download that runs comfortably on standard laptop CPU/RAM with fast local inference latency and zero paid API keys. It handles short Q&A, note-grounded context answering, and 2-sentence note summarization reliably in a resource-constrained local/WSL environment.
 
-## Quick Start (Local Development)
+## API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Service metadata and quick links (`/docs`, `/health`) |
+| `GET` | `/health` | Checks SQLite and Ollama availability plus loaded models |
+| `POST` | `/notes` | Create a new note (`title`, `content`, `tags`) |
+| `GET` | `/notes` | List notes with optional `?search=`, `?tag=`, `?limit=`, `?offset=` |
+| `GET` | `/notes/{note_id}` | Retrieve a single note by ID |
+| `PUT` | `/notes/{note_id}` | Update a note's `title`, `content`, and/or `tags` |
+| `DELETE` | `/notes/{note_id}` | Delete a note by ID |
+| `POST` | `/notes/{note_id}/summarize` | Generate a 2-sentence summary of a note using Ollama |
+| `POST` | `/ai/ask` | Ask the local LLM (with optional `use_notes_context: true`) and save to history |
+| `GET` | `/ai/history` | List saved Q&A history with `?search=`, `?limit=`, `?offset=` |
+| `GET` | `/ai/history/{qa_id}` | Retrieve a saved Q&A record by ID |
+| `DELETE` | `/ai/history/{qa_id}` | Delete a saved Q&A record by ID |
+
+## Setup & Run Instructions
 
 ### 1. Prerequisites
 - Python 3.10+
 - [Ollama](https://ollama.com/) installed and running locally
 
-Pull the default local Llama model (`llama3.2:1b`):
+Pull the local model:
 ```bash
 ollama pull llama3.2:1b
 ```
 
-### 2. Install Dependencies
+### 2. Local Development (`uvicorn`)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-```
-
-### 3. Run the Server
-```bash
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Open interactive API docs at **http://localhost:8000/docs**.
+Open interactive Swagger UI at **http://localhost:8000/docs**.
 
-## Example `curl` Requests
-
-**Check service health:**
-```bash
-curl http://localhost:8000/health
-```
-
-**Create a note:**
-```bash
-curl -X POST http://localhost:8000/notes   -H "Content-Type: application/json"   -d '{"title": "Linux Services", "content": "systemd manages background daemons and journalctl displays logs.", "tags": ["linux", "devops"]}'
-```
-
-**List & search notes:**
-```bash
-curl "http://localhost:8000/notes?search=systemd&tag=linux"
-```
-
-**Update a note:**
-```bash
-curl -X PUT http://localhost:8000/notes/1   -H "Content-Type: application/json"   -d '{"title": "Linux Systemd Guide"}'
-```
-
-**Ask the local AI (with optional note context):**
-```bash
-curl -X POST http://localhost:8000/ai/ask   -H "Content-Type: application/json"   -d '{"question": "What tool displays systemd logs?", "use_notes_context": true}'
-```
-
-**Summarize a saved note:**
-```bash
-curl -X POST http://localhost:8000/notes/1/summarize
-```
-
-**View saved Q&A history:**
-```bash
-curl http://localhost:8000/ai/history
-```
-
-## Running Tests
-
+### 3. Running Tests
 Tests mock Ollama so they run fast and offline:
 ```bash
 pytest -v
@@ -99,52 +72,46 @@ pytest -v
 python3 -m unittest discover -s tests -v
 ```
 
-## Deploying with `systemd` (Linux)
-
-### Option A: Automated install script
+### 4. Linux `systemd` Deployment & Logs
+Automated install:
 ```bash
 chmod +x deploy/install_service.sh
 ./deploy/install_service.sh
 ```
 
-### Option B: Manual setup
-1. Edit `deploy/ai-crud-api.service` and replace `<YOUR_USER>` and `<PROJECT_PATH>`.
-2. Copy and enable the service:
-```bash
-sudo cp deploy/ai-crud-api.service /etc/systemd/system/ai-crud-api.service
-sudo systemctl daemon-reload
-sudo systemctl enable ai-crud-api
-sudo systemctl start ai-crud-api
-```
-
-### Managing & Inspecting Logs
+Service management and log inspection:
 ```bash
 # Check service status
-sudo systemctl status ai-crud-api
+sudo systemctl status ai-crud-api --no-pager
+
+# View the last 30 log lines
+journalctl -u ai-crud-api -n 30 --no-pager
 
 # Follow live logs
 journalctl -u ai-crud-api -f
-
-# View the last 50 log lines
-journalctl -u ai-crud-api -n 50 --no-pager
 
 # Restart after code or .env changes
 sudo systemctl restart ai-crud-api
 ```
 
-## Model Used & Why
-
-- **Model:** `llama3.2:1b` (served locally via Ollama)
-- **Why:** `llama3.2:1b` is a lightweight 1-billion-parameter model (~1.3 GB) that fits comfortably in limited local RAM/CPU environments while delivering fast inference latency for short Q&A, note-grounded context answering, and 2-sentence note summarization without requiring a GPU or paid external API keys.
-
 ## Challenge Faced & Solution
 
-- *Placeholder: To be filled in after testing the `systemd` service and Ollama integration in WSL.*
+- **Swagger `/ai/ask` HTTP `503` on Default Request Body:** During Swagger UI testing, `POST /ai/ask` initially returned HTTP `503` because Swagger pre-filled `"model": "string"` in the example JSON payload instead of an installed Ollama model. Passing `"model": "llama3.2:1b"` in the request body—and updating `OLLAMA_MODEL=llama3.2:1b` in `.env` and `.env.example`—resolved the issue immediately and verified that our graceful Ollama error handling returns clear `503` diagnostics.
+- **Ubuntu WSL `unattended-upgrades` Lock:** During initial package installation in Ubuntu WSL, `apt` was briefly blocked by an active `unattended-upgrades` lock; waiting for the background upgrade process to release the lock resolved it cleanly before installing dependencies.
 
 ## Screenshots
 
-1. **Ollama running locally:** `screenshots/1_ollama.png`
-2. **Swagger UI (`/docs`):** `screenshots/2_swagger.png`
-3. **Notes CRUD & AI Q&A endpoints:** `screenshots/3_api_test.png`
-4. **Systemd service status (`systemctl status`):** `screenshots/4_systemd.png`
-5. **Live service logs (`journalctl`):** `screenshots/5_journalctl.png`
+### 1. Notes CRUD (`POST /notes` — `201 Created`)
+![Swagger POST /notes 201 response](screenshots/2_docs_crud.png)
+
+### 2. Local AI Q&A (`POST /ai/ask` — `201 Created`)
+![Swagger POST /ai/ask 201 response](screenshots/3a_ai_ask.png)
+
+### 3. Saved Q&A History (`GET /ai/history` — `200 OK`)
+![Swagger GET /ai/history 200 response](screenshots/3b_ai_history.png)
+
+### 4. Systemd Auto-Restart After `SIGKILL` (`systemctl status`)
+![Systemd status after SIGKILL showing active running with new PID](screenshots/4_systemd_restart.png)
+
+### 5. Health Check & `journalctl` Service Logs
+![journalctl logs showing startup, request, SIGKILL, and auto-restart](screenshots/5_journalctl.png)
