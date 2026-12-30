@@ -3,10 +3,11 @@ import logging
 import time
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database import check_db_health, init_db
+from app.database import check_db_health, dispose_db, get_db, init_db
 from app.routers import ai, notes
 from app.schemas import HealthResponse
 from app.services.ollama import check_ollama_health
@@ -24,13 +25,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     logger.info("Database initialized at %s", get_settings().database_path)
     yield
+    dispose_db()
     logger.info("Shutting down Local AI CRUD API")
 
 
 app = FastAPI(
     title="Local AI-Powered CRUD API",
     description=(
-        "FastAPI backend with SQLite persistence, local Ollama LLM Q&A (/ai/ask), "
+        "FastAPI backend with SQLite + SQLAlchemy ORM persistence, local Ollama LLM Q&A (/ai/ask), "
         "optional note-grounded context, and systemd deployment support."
     ),
     version="1.0.0",
@@ -63,9 +65,9 @@ def root() -> dict[str, str]:
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
-async def health_check() -> dict:
+async def health_check(db: Session = Depends(get_db)) -> dict:
     current_settings = get_settings()
-    db_ok = check_db_health()
+    db_ok = check_db_health(db)
     ollama_ok, available_models = await check_ollama_health()
     overall = "ok" if (db_ok and ollama_ok) else "degraded"
     return {

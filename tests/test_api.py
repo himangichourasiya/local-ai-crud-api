@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+from app.database import dispose_db
 from app.main import app
 from app.services.ollama import OllamaServiceError
 
@@ -18,7 +19,7 @@ class TestLocalAICrudAPI(unittest.TestCase):
             {
                 "DATABASE_PATH": self.db_path,
                 "OLLAMA_BASE_URL": "http://localhost:11434",
-                "OLLAMA_MODEL": "llama3.2",
+                "OLLAMA_MODEL": "llama3.2:1b",
             },
         )
         self.env_patcher.start()
@@ -27,6 +28,7 @@ class TestLocalAICrudAPI(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.client_cm.__exit__(None, None, None)
+        dispose_db()
         self.env_patcher.stop()
         self.tmpdir.cleanup()
 
@@ -36,14 +38,14 @@ class TestLocalAICrudAPI(unittest.TestCase):
         self.assertEqual(res.json()["docs"], "/docs")
 
     def test_health_ok_and_degraded(self) -> None:
-        with patch("app.main.check_ollama_health", new=AsyncMock(return_value=(True, ["llama3.2:latest"]))):
+        with patch("app.main.check_ollama_health", new=AsyncMock(return_value=(True, ["llama3.2:1b"]))):
             res = self.client.get("/health")
             self.assertEqual(res.status_code, 200)
             body = res.json()
             self.assertEqual(body["status"], "ok")
             self.assertEqual(body["database"], "up")
             self.assertEqual(body["ollama"], "up")
-            self.assertEqual(body["available_models"], ["llama3.2:latest"])
+            self.assertEqual(body["available_models"], ["llama3.2:1b"])
 
         with patch("app.main.check_ollama_health", new=AsyncMock(return_value=(False, []))):
             res = self.client.get("/health")
@@ -107,7 +109,7 @@ class TestLocalAICrudAPI(unittest.TestCase):
         )
         note_id = note_res.json()["id"]
 
-        mock_gen = AsyncMock(return_value=("Your deadline is end of day today.", "llama3.2", 142))
+        mock_gen = AsyncMock(return_value=("Your deadline is end of day today.", "llama3.2:1b", 142))
         with patch("app.routers.ai.generate_answer", new=mock_gen):
             ask_res = self.client.post(
                 "/ai/ask",
@@ -153,7 +155,7 @@ class TestLocalAICrudAPI(unittest.TestCase):
         note_id = note_res.json()["id"]
 
         mock_gen = AsyncMock(
-            return_value=("This API pairs FastAPI and SQLite with a local Ollama model.", "llama3.2", 95)
+            return_value=("This API pairs FastAPI and SQLite with a local Ollama model.", "llama3.2:1b", 95)
         )
         with patch("app.routers.notes.generate_answer", new=mock_gen):
             sum_res = self.client.post(f"/notes/{note_id}/summarize")

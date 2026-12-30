@@ -1,6 +1,8 @@
-# Local AI-Powered CRUD API (FastAPI + Ollama + Systemd)
+# Local AI-Powered CRUD API (FastAPI + SQLAlchemy + Ollama + Systemd)
 
-A Python backend built with **FastAPI**, **SQLite**, and a local **Ollama** Llama model (no paid API keys required), designed to run continuously as a Linux `systemd` background service with `journalctl` logging.
+**Author:** Himangi Chourasiya
+
+A Python backend built with **FastAPI**, **SQLAlchemy ORM** (**SQLite**), and a local **Ollama** Llama model (`llama3.2:1b`, no paid API keys required), designed to run continuously as a Linux `systemd` background service with `journalctl` logging.
 
 ## Architecture
 
@@ -31,9 +33,9 @@ Client / Swagger UI (/docs)
 - Python 3.10+
 - [Ollama](https://ollama.com/) installed and running locally
 
-Pull a local Llama model (use `llama3.2:1b` if you have limited RAM):
+Pull the default local Llama model (`llama3.2:1b`):
 ```bash
-ollama pull llama3.2
+ollama pull llama3.2:1b
 ```
 
 ### 2. Install Dependencies
@@ -129,3 +131,20 @@ journalctl -u ai-crud-api -n 50 --no-pager
 # Restart after code or .env changes
 sudo systemctl restart ai-crud-api
 ```
+
+## Model Used & Why
+
+- **Model:** `llama3.2:1b` (served locally via Ollama)
+- **Why:** `llama3.2:1b` is a lightweight 1-billion-parameter model (~1.3 GB) that fits comfortably in limited local RAM/CPU environments while delivering fast inference latency for short Q&A, note-grounded context answering, and 2-sentence note summarization without requiring a GPU or paid external API keys.
+
+## Challenge Faced & Solution
+
+- *Placeholder: To be filled in after testing the `systemd` service and Ollama integration in WSL.*
+
+## Screenshots
+
+1. **Ollama running locally:** `screenshots/1_ollama.png`
+2. **Swagger UI (`/docs`):** `screenshots/2_swagger.png`
+3. **Notes CRUD & AI Q&A endpoints:** `screenshots/3_api_test.png`
+4. **Systemd service status (`systemctl status`):** `screenshots/4_systemd.png`
+5. **Live service logs (`journalctl`):** `screenshots/5_journalctl.png`
