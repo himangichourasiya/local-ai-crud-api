@@ -101,17 +101,20 @@ sudo systemctl restart ai-crud-api
 
 ## Screenshots
 
-### 1. Notes CRUD (`POST /notes` — `201 Created`)
+### 1. Local Ollama Setup (`ollama list` & `curl` Response)
+![Ollama pull, list, and curl response](screenshots/1_ollama.png)
+
+### 2. Notes CRUD (`POST /notes` — `201 Created`)
 ![Swagger POST /notes 201 response](screenshots/2_docs_crud.png)
 
-### 2. Local AI Q&A (`POST /ai/ask` — `201 Created`)
+### 3. Local AI Q&A (`POST /ai/ask` — `201 Created`)
 ![Swagger POST /ai/ask 201 response](screenshots/3a_ai_ask.png)
 
-### 3. Saved Q&A History (`GET /ai/history` — `200 OK`)
+### 4. Saved Q&A History (`GET /ai/history` — `200 OK`)
 ![Swagger GET /ai/history 200 response](screenshots/3b_ai_history.png)
 
-### 4. Systemd Auto-Restart After `SIGKILL` (`systemctl status`)
+### 5. Systemd Auto-Restart After `SIGKILL` (`systemctl status`)
 ![Systemd status after SIGKILL showing active running with new PID](screenshots/4_systemd_restart.png)
 
-### 5. Health Check & `journalctl` Service Logs
+### 6. Health Check & `journalctl` Service Logs
 ![journalctl logs showing startup, request, SIGKILL, and auto-restart](screenshots/5_journalctl.png)
